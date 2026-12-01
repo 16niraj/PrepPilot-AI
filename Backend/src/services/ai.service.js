@@ -1,13 +1,72 @@
+const fs = require("fs")
 const { GoogleGenAI } = require("@google/genai")
 const { z } = require("zod")
 const { zodToJsonSchema } = require("zod-to-json-schema")
 const puppeteer = require("puppeteer")
-const chromium = require("@sparticuz/chromium").default;
+const chromium = require("@sparticuz/chromium").default
 
 
 const ai = new GoogleGenAI({
     apiKey: process.env.GOOGLE_GENAI_API_KEY
 })
+
+function sleep(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+async function generateContentWithRetry(requestConfig, maxAttempts = 3) {
+    let lastError
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+            return await ai.models.generateContent(requestConfig)
+        } catch (err) {
+            lastError = err
+            const status = err?.status || err?.statusCode
+            const isTransient = status === 503 || status === 429 || err?.message?.includes("UNAVAILABLE")
+            if (!isTransient || attempt === maxAttempts) {
+                break
+            }
+            await sleep(1000 * attempt)
+        }
+    }
+
+    const status = lastError?.status || lastError?.statusCode
+    if (status === 503 || status === 429) {
+        const busyError = new Error("AI service is temporarily experiencing high demand. Please try again in a moment.")
+        busyError.statusCode = 503
+        throw busyError
+    }
+    throw lastError
+}
+
+function resolveLocalBrowserPath() {
+    if (process.env.CHROME_PATH && fs.existsSync(process.env.CHROME_PATH)) {
+        return process.env.CHROME_PATH
+    }
+
+    try {
+        const bundledPath = puppeteer.executablePath()
+        if (bundledPath && fs.existsSync(bundledPath)) {
+            return bundledPath
+        }
+    } catch {
+        // fall through to system browser candidates
+    }
+
+    const candidates = process.platform === "win32"
+        ? [
+            "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+            "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+            "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+            "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe"
+        ]
+        : [
+            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+            "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"
+        ]
+
+    return candidates.find((candidate) => fs.existsSync(candidate))
+}
 
 
 const interviewReportSchema = z.object({
@@ -43,7 +102,7 @@ async function generateInterviewReport({ resume, selfDescription, jobDescription
                         Job Description: ${jobDescription}
 `
 
-    const response = await ai.models.generateContent({
+    const response = await generateContentWithRetry({
         model: "gemini-3-flash-preview",
         contents: prompt,
         config: {
@@ -60,32 +119,41 @@ async function generateInterviewReport({ resume, selfDescription, jobDescription
 
 
 async function generatePdfFromHtml(htmlContent) {
-
-    const browser = await puppeteer.launch({
-        args: chromium.args,
-        executablePath: await chromium.executablePath(),
-        headless: true,
-    });
-
-    const page = await browser.newPage();
-
-    await page.setContent(htmlContent, {
-        waitUntil: "networkidle0"
-    });
-
-    const pdfBuffer = await page.pdf({
-        format: "A4",
-        margin: {
-            top: "20mm",
-            bottom: "20mm",
-            left: "15mm",
-            right: "15mm"
+    const launchOptions = process.platform === "linux"
+        ? {
+            args: chromium.args,
+            executablePath: await chromium.executablePath(),
+            headless: true,
         }
-    });
+        : {
+            executablePath: resolveLocalBrowserPath(),
+            headless: true,
+            args: ["--no-sandbox", "--disable-setuid-sandbox"],
+        }
 
-    await browser.close();
+    const browser = await puppeteer.launch(launchOptions)
 
-    return pdfBuffer;
+    try {
+        const page = await browser.newPage()
+
+        await page.setContent(htmlContent, {
+            waitUntil: "networkidle0"
+        })
+
+        const pdfBuffer = await page.pdf({
+            format: "A4",
+            margin: {
+                top: "20mm",
+                bottom: "20mm",
+                left: "15mm",
+                right: "15mm"
+            }
+        })
+
+        return pdfBuffer
+    } finally {
+        await browser.close()
+    }
 }
 
 async function generateResumePdf({ resume, selfDescription, jobDescription }) {
@@ -107,7 +175,7 @@ async function generateResumePdf({ resume, selfDescription, jobDescription }) {
                         The resume should not be so lengthy, it should ideally be 1-2 pages long when converted to PDF. Focus on quality rather than quantity and make sure to include all the relevant information that can increase the candidate's chances of getting an interview call for the given job description.
                     `
 
-    const response = await ai.models.generateContent({
+    const response = await generateContentWithRetry({
         model: "gemini-3-flash-preview",
         contents: prompt,
         config: {

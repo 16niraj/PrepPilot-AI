@@ -1,210 +1,617 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useContext } from 'react'
 import '../style/interview.scss'
 import { useInterview } from '../hooks/useInterview.js'
 import { useNavigate, useParams } from 'react-router'
 import { logout } from '../../auth/services/auth.api.js'
-
-
+import { AuthContext } from '../../auth/auth.context.jsx'
+import Navbar from '../../../components/Navbar'
+import LoadingScreen from '../../../components/LoadingScreen'
 
 const NAV_ITEMS = [
-    { id: 'technical', label: 'Technical Questions', icon: (<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="16 18 22 12 16 6" /><polyline points="8 6 2 12 8 18" /></svg>) },
-    { id: 'behavioral', label: 'Behavioral Questions', icon: (<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>) },
-    { id: 'roadmap', label: 'Road Map', icon: (<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11" /></svg>) },
+    {
+        id: 'technical',
+        label: 'Technical',
+        fullLabel: 'Technical Questions',
+        icon: (
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <polyline points="16 18 22 12 16 6" />
+                <polyline points="8 6 2 12 8 18" />
+            </svg>
+        ),
+    },
+    {
+        id: 'behavioral',
+        label: 'Behavioral',
+        fullLabel: 'Behavioral Questions',
+        icon: (
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+            </svg>
+        ),
+    },
+    {
+        id: 'roadmap',
+        label: 'Road Map',
+        fullLabel: 'Preparation Road Map',
+        icon: (
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <polygon points="3 11 22 2 13 21 11 13 3 11" />
+            </svg>
+        ),
+    },
 ]
 
 // ── Sub-components ────────────────────────────────────────────────────────────
-const QuestionCard = ({ item, index }) => {
-    const [ open, setOpen ] = useState(false)
+const QuestionCard = ({ item, index, isOpen, onToggle }) => {
+    const [copied, setCopied] = useState(false)
+
+    const handleCopyAnswer = async () => {
+        if (!item.answer) return
+        try {
+            await navigator.clipboard.writeText(item.answer)
+            setCopied(true)
+            setTimeout(() => setCopied(false), 1800)
+        } catch (err) {
+            console.error(err)
+        }
+    }
+
     return (
-        <div className='q-card'>
-            <div className='q-card__header' onClick={() => setOpen(o => !o)}>
+        <article className={`q-card ${isOpen ? 'q-card--open' : ''}`}>
+            <button
+                type="button"
+                className='q-card__header'
+                onClick={onToggle}
+                aria-expanded={isOpen}
+            >
                 <span className='q-card__index'>Q{index + 1}</span>
                 <p className='q-card__question'>{item.question}</p>
-                <span className={`q-card__chevron ${open ? 'q-card__chevron--open' : ''}`}>
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
+                <span className={`q-card__chevron ${isOpen ? 'q-card__chevron--open' : ''}`}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <polyline points="6 9 12 15 18 9" />
+                    </svg>
                 </span>
-            </div>
-            {open && (
+            </button>
+            {isOpen && (
                 <div className='q-card__body'>
                     <div className='q-card__section'>
-                        <span className='q-card__tag q-card__tag--intention'>Intention</span>
+                        <span className='q-card__tag q-card__tag--intention'>Interviewer Intention</span>
                         <p>{item.intention}</p>
                     </div>
                     <div className='q-card__section'>
-                        <span className='q-card__tag q-card__tag--answer'>Model Answer</span>
+                        <div className='q-card__section-header'>
+                            <span className='q-card__tag q-card__tag--answer'>Model Answer</span>
+                            <button
+                                type="button"
+                                className={`q-card__copy ${copied ? 'q-card__copy--done' : ''}`}
+                                onClick={handleCopyAnswer}
+                            >
+                                {copied ? (
+                                    <>
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                            <polyline points="20 6 9 17 4 12" />
+                                        </svg>
+                                        <span>Copied</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                                        </svg>
+                                        <span>Copy Answer</span>
+                                    </>
+                                )}
+                            </button>
+                        </div>
                         <p>{item.answer}</p>
                     </div>
                 </div>
             )}
-        </div>
+        </article>
     )
 }
 
-const RoadMapDay = ({ day }) => (
-    <div className='roadmap-day'>
-        <div className='roadmap-day__header'>
-            <span className='roadmap-day__badge'>Day {day.day}</span>
-            <h3 className='roadmap-day__focus'>{day.focus}</h3>
-        </div>
-        <ul className='roadmap-day__tasks'>
-            {day.tasks.map((task, i) => (
-                <li key={i}>
-                    <span className='roadmap-day__bullet' />
-                    {task}
-                </li>
-            ))}
-        </ul>
-    </div>
-)
+const RoadMapDay = ({ day, completedSet, onToggleTask }) => {
+    const doneCount = day.tasks.reduce(
+        (acc, _task, idx) => (completedSet.has(`${day.day}-${idx}`) ? acc + 1 : acc),
+        0
+    )
+
+    return (
+        <article className='roadmap-day'>
+            <div className='roadmap-day__header'>
+                <span className='roadmap-day__badge'>Day {day.day}</span>
+                <h3 className='roadmap-day__focus'>{day.focus}</h3>
+                <span className='roadmap-day__progress'>
+                    {doneCount}/{day.tasks.length} done
+                </span>
+            </div>
+            <ul className='roadmap-day__tasks'>
+                {day.tasks.map((task, i) => {
+                    const key = `${day.day}-${i}`
+                    const isChecked = completedSet.has(key)
+                    return (
+                        <li key={i}>
+                            <label className={`roadmap-day__task-label ${isChecked ? 'roadmap-day__task-label--done' : ''}`}>
+                                <input
+                                    type="checkbox"
+                                    checked={isChecked}
+                                    onChange={() => onToggleTask(key)}
+                                />
+                                <span>{task}</span>
+                            </label>
+                        </li>
+                    )
+                })}
+            </ul>
+        </article>
+    )
+}
 
 // ── Main Component ────────────────────────────────────────────────────────────
 const Interview = () => {
-    const navigate = useNavigate();
-    const [ activeNav, setActiveNav ] = useState('technical')
-    const { report, getReportById, loading, getResumePdf } = useInterview()
+    const navigate = useNavigate()
+    const { user } = useContext(AuthContext)
+    const [activeNav, setActiveNav] = useState('technical')
+    const [openKeys, setOpenKeys] = useState({ 'technical-0': true, 'behavioral-0': true })
+    const [questionFilter, setQuestionFilter] = useState('')
+    const [pdfError, setPdfError] = useState('')
+    const [editingTitle, setEditingTitle] = useState(false)
+    const [titleDraft, setTitleDraft] = useState('')
+    const [savingTitle, setSavingTitle] = useState(false)
+    const { report, loading, pdfLoading, getResumePdf, updateReport } = useInterview()
     const { interviewId } = useParams()
-    
 
     const handleLogout = async () => {
         try {
-            await logout();
-            navigate("/login", { replace: true });
+            await logout()
+            navigate('/login', { replace: true })
         } catch (err) {
-            console.log(err);
+            console.error(err)
         }
-    };
+    }
 
-    useEffect(() => {
-        if (interviewId) {
-            getReportById(interviewId)
+    const handleDownloadResume = async () => {
+        setPdfError('')
+        const result = await getResumePdf(interviewId)
+        if (!result?.ok) {
+            setPdfError(result?.error || 'Failed to generate your tailored resume PDF. Please try again.')
         }
-    }, [ interviewId ])
+    }
 
+    const handleStartEditTitle = () => {
+        setTitleDraft(report?.title || '')
+        setEditingTitle(true)
+    }
 
+    const handleSaveTitle = async (e) => {
+        if (e) e.preventDefault()
+        const trimmed = titleDraft.trim()
+        if (!trimmed) return
+        setSavingTitle(true)
+        await updateReport(interviewId, { title: trimmed })
+        setSavingTitle(false)
+        setEditingTitle(false)
+    }
 
-    if (loading || !report) {
+    const handleToggleTask = async (taskKey) => {
+        const current = Array.isArray(report?.completedTasks) ? report.completedTasks : []
+        const exists = current.includes(taskKey)
+        const nextTasks = exists
+            ? current.filter((item) => item !== taskKey)
+            : [...current, taskKey]
+        await updateReport(interviewId, { completedTasks: nextTasks })
+    }
+
+    if (loading) {
         return (
-            <main className='loading-screen'>
-                <h1>Loading your interview plan...</h1>
-            </main>
+            <LoadingScreen
+                title="Loading your interview plan..."
+                subtitle="Fetching predicted questions, skill gaps, and preparation roadmap."
+            />
         )
     }
 
-    const scoreColor =
-        report.matchScore >= 80 ? 'score--high' :
-            report.matchScore >= 60 ? 'score--mid' : 'score--low'
+    if (!report) {
+        return (
+            <div className='interview-page'>
+                <Navbar user={user} onLogout={handleLogout} backTo="/" backLabel="All Plans" />
+                <div className='interview-shell'>
+                    <div className='empty-state empty-state--page'>
+                        <h2>Interview report not found</h2>
+                        <p>We couldn&apos;t load this interview strategy. It may have been removed or you may not have access to it.</p>
+                        <button
+                            type="button"
+                            className='button primary-button'
+                            onClick={() => navigate('/')}
+                        >
+                            Back to My Plans
+                        </button>
+                    </div>
+                </div>
+            </div>
+        )
+    }
 
+    const technicalQuestions = report.technicalQuestions || []
+    const behavioralQuestions = report.behavioralQuestions || []
+    const preparationPlan = report.preparationPlan || []
+    const skillGaps = report.skillGaps || []
+    const completedSet = new Set(Array.isArray(report.completedTasks) ? report.completedTasks : [])
+    const totalRoadmapTasks = preparationPlan.reduce((sum, day) => sum + (day.tasks?.length || 0), 0)
+    const completedRoadmapTasks = preparationPlan.reduce(
+        (sum, day) => sum + (day.tasks || []).filter((_t, idx) => completedSet.has(`${day.day}-${idx}`)).length,
+        0
+    )
+    const roadmapPct = totalRoadmapTasks > 0 ? Math.round((completedRoadmapTasks / totalRoadmapTasks) * 100) : 0
+
+    const matchScore = Math.max(0, Math.min(100, Number(report.matchScore) || 0))
+    const scoreClass = matchScore >= 80 ? 'score--high' : matchScore >= 60 ? 'score--mid' : 'score--low'
+    const scoreSummary =
+        matchScore >= 80
+            ? 'Strong match for this role'
+            : matchScore >= 60
+                ? 'Moderate match — targeted prep recommended'
+                : 'Needs focused skill preparation'
+
+    const radius = 46
+    const circumference = 2 * Math.PI * radius
+    const strokeDashoffset = circumference - (matchScore / 100) * circumference
+
+    const getNavCount = (id) => {
+        if (id === 'technical') return technicalQuestions.length
+        if (id === 'behavioral') return behavioralQuestions.length
+        return preparationPlan.length
+    }
+
+    const currentQuestions = activeNav === 'technical' ? technicalQuestions : behavioralQuestions
+    const filteredQuestions = currentQuestions
+        .map((q, idx) => ({ item: q, originalIndex: idx }))
+        .filter(({ item }) => {
+            if (!questionFilter.trim()) return true
+            const term = questionFilter.trim().toLowerCase()
+            return (
+                item.question?.toLowerCase().includes(term) ||
+                item.intention?.toLowerCase().includes(term) ||
+                item.answer?.toLowerCase().includes(term)
+            )
+        })
+
+    const allExpanded =
+        filteredQuestions.length > 0 &&
+        filteredQuestions.every(({ originalIndex }) => Boolean(openKeys[`${activeNav}-${originalIndex}`]))
+
+    const handleToggleAll = () => {
+        const nextState = { ...openKeys }
+        filteredQuestions.forEach(({ originalIndex }) => {
+            nextState[`${activeNav}-${originalIndex}`] = !allExpanded
+        })
+        setOpenKeys(nextState)
+    }
+
+    const handleToggleCard = (key) => {
+        setOpenKeys((prev) => ({ ...prev, [key]: !prev[key] }))
+    }
+
+    const renderDownloadButton = () => (
+        <button
+            type="button"
+            onClick={handleDownloadResume}
+            disabled={pdfLoading}
+            className='button primary-button'
+        >
+            {pdfLoading ? (
+                <>
+                    <span className='btn-spinner' aria-hidden="true" />
+                    <span>Generating PDF...</span>
+                </>
+            ) : (
+                <>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                        <polyline points="7 10 12 15 17 10" />
+                        <line x1="12" y1="15" x2="12" y2="3" />
+                    </svg>
+                    <span>Download Resume</span>
+                </>
+            )}
+        </button>
+    )
 
     return (
         <div className='interview-page'>
-            <div className='interview-layout'>
+            <Navbar user={user} onLogout={handleLogout} backTo="/" backLabel="All Plans" />
 
-                {/* ── Left Nav ── */}
-                <nav className='interview-nav'>
-                    <div className="nav-content">
-                        <p className='interview-nav__label'>Sections</p>
-                        {NAV_ITEMS.map(item => (
-                            <button
-                                key={item.id}
-                                className={`interview-nav__item ${activeNav === item.id ? 'interview-nav__item--active' : ''}`}
-                                onClick={() => setActiveNav(item.id)}
-                            >
-                                <span className='interview-nav__icon'>{item.icon}</span>
-                                {item.label}
-                            </button>
-                        ))}
-                    </div>
-                    <button
-                        onClick={() => { getResumePdf(interviewId) }}
-                        className='button primary-button' >
-                        <svg height={"0.8rem"} style={{ marginRight: "0.8rem" }} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M10.6144 17.7956 11.492 15.7854C12.2731 13.9966 13.6789 12.5726 15.4325 11.7942L17.8482 10.7219C18.6162 10.381 18.6162 9.26368 17.8482 8.92277L15.5079 7.88394C13.7092 7.08552 12.2782 5.60881 11.5105 3.75894L10.6215 1.61673C10.2916.821765 9.19319.821767 8.8633 1.61673L7.97427 3.75892C7.20657 5.60881 5.77553 7.08552 3.97685 7.88394L1.63658 8.92277C.868537 9.26368.868536 10.381 1.63658 10.7219L4.0523 11.7942C5.80589 12.5726 7.21171 13.9966 7.99275 15.7854L8.8704 17.7956C9.20776 18.5682 10.277 18.5682 10.6144 17.7956ZM19.4014 22.6899 19.6482 22.1242C20.0882 21.1156 20.8807 20.3125 21.8695 19.8732L22.6299 19.5353C23.0412 19.3526 23.0412 18.7549 22.6299 18.5722L21.9121 18.2532C20.8978 17.8026 20.0911 16.9698 19.6586 15.9269L19.4052 15.3156C19.2285 14.8896 18.6395 14.8896 18.4628 15.3156L18.2094 15.9269C17.777 16.9698 16.9703 17.8026 15.956 18.2532L15.2381 18.5722C14.8269 18.7549 14.8269 19.3526 15.2381 19.5353L15.9985 19.8732C16.9874 20.3125 17.7798 21.1156 18.2198 22.1242L18.4667 22.6899C18.6473 23.104 19.2207 23.104 19.4014 22.6899Z"></path></svg>
-                        Download Resume
-                    </button>
-                    <button
-                        onClick={handleLogout}
-                        className='button secondary-button'
-                    >
-                        Logout
-                    </button>
-                </nav>
-
-                <div className='interview-divider' />
-
-                {/* ── Center Content ── */}
-                <main className='interview-content'>
-                    {activeNav === 'technical' && (
-                        <section>
-                            <div className='content-header'>
-                                <h2>Technical Questions</h2>
-                                <span className='content-header__count'>{report.technicalQuestions.length} questions</span>
+            <div className='interview-shell'>
+                {/* Report Banner */}
+                <section className='report-banner' aria-label="Interview report summary">
+                    <div className='report-banner__info'>
+                        <span className='report-banner__eyebrow'>
+                            Interview Strategy Report
+                        </span>
+                        {editingTitle ? (
+                            <form className='report-banner__title-form' onSubmit={handleSaveTitle}>
+                                <input
+                                    type="text"
+                                    value={titleDraft}
+                                    onChange={(e) => setTitleDraft(e.target.value)}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Escape') setEditingTitle(false)
+                                    }}
+                                    maxLength={200}
+                                    aria-label="Plan title"
+                                    autoFocus
+                                />
+                                <button type="submit" className='button primary-button' disabled={savingTitle || !titleDraft.trim()}>
+                                    {savingTitle ? 'Saving...' : 'Save'}
+                                </button>
+                                <button type="button" className='button secondary-button' onClick={() => setEditingTitle(false)}>
+                                    Cancel
+                                </button>
+                            </form>
+                        ) : (
+                            <div className='report-banner__title-row'>
+                                <h1>{report.title || 'Interview Preparation Plan'}</h1>
+                                <button
+                                    type="button"
+                                    className='report-banner__edit-btn'
+                                    onClick={handleStartEditTitle}
+                                    title="Rename plan"
+                                    aria-label="Rename plan title"
+                                >
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                        <path d="M12 20h9" />
+                                        <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                                    </svg>
+                                </button>
                             </div>
-                            <div className='q-list'>
-                                {report.technicalQuestions.map((q, i) => (
-                                    <QuestionCard key={i} item={q} index={i} />
-                                ))}
-                            </div>
-                        </section>
-                    )}
-
-                    {activeNav === 'behavioral' && (
-                        <section>
-                            <div className='content-header'>
-                                <h2>Behavioral Questions</h2>
-                                <span className='content-header__count'>{report.behavioralQuestions.length} questions</span>
-                            </div>
-                            <div className='q-list'>
-                                {report.behavioralQuestions.map((q, i) => (
-                                    <QuestionCard key={i} item={q} index={i} />
-                                ))}
-                            </div>
-                        </section>
-                    )}
-
-                    {activeNav === 'roadmap' && (
-                        <section>
-                            <div className='content-header'>
-                                <h2>Preparation Road Map</h2>
-                                <span className='content-header__count'>{report.preparationPlan.length}-day plan</span>
-                            </div>
-                            <div className='roadmap-list'>
-                                {report.preparationPlan.map((day) => (
-                                    <RoadMapDay key={day.day} day={day} />
-                                ))}
-                            </div>
-                        </section>
-                    )}
-                </main>
-
-                <div className='interview-divider' />
-
-                {/* ── Right Sidebar ── */}
-                <aside className='interview-sidebar'>
-
-                    {/* Match Score */}
-                    <div className='match-score'>
-                        <p className='match-score__label'>Match Score</p>
-                        <div className={`match-score__ring ${scoreColor}`}>
-                            <span className='match-score__value'>{report.matchScore}</span>
-                            <span className='match-score__pct'>%</span>
-                        </div>
-                        <p className='match-score__sub'>Strong match for this role</p>
-                    </div>
-
-                    <div className='sidebar-divider' />
-
-                    {/* Skill Gaps */}
-                    <div className='skill-gaps'>
-                        <p className='skill-gaps__label'>Skill Gaps</p>
-                        <div className='skill-gaps__list'>
-                            {report.skillGaps.map((gap, i) => (
-                                <span key={i} className={`skill-tag skill-tag--${gap.severity}`}>
-                                    {gap.skill}
+                        )}
+                        <div className='report-banner__meta'>
+                            {report.createdAt && (
+                                <span>
+                                    Created {new Date(report.createdAt).toLocaleDateString(undefined, {
+                                        month: 'short',
+                                        day: 'numeric',
+                                        year: 'numeric',
+                                    })}
                                 </span>
+                            )}
+                            <span className='report-banner__dot' aria-hidden="true" />
+                            <span>{technicalQuestions.length} Technical</span>
+                            <span className='report-banner__dot' aria-hidden="true" />
+                            <span>{behavioralQuestions.length} Behavioral</span>
+                            <span className='report-banner__dot' aria-hidden="true" />
+                            <span>{preparationPlan.length}-Day Roadmap</span>
+                        </div>
+                    </div>
+
+                    <div className='report-banner__actions'>
+                        {renderDownloadButton()}
+                    </div>
+                </section>
+
+                {pdfError && (
+                    <div className='pdf-alert' role="alert">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="10" />
+                            <line x1="12" y1="8" x2="12" y2="12" />
+                            <line x1="12" y1="16" x2="12.01" y2="16" />
+                        </svg>
+                        <span>{pdfError}</span>
+                    </div>
+                )}
+
+                <div className='interview-layout'>
+                    {/* ── Left Nav ── */}
+                    <nav className='interview-nav' aria-label="Report sections">
+                        <div className='nav-content'>
+                            <p className='interview-nav__label'>Sections</p>
+                            {NAV_ITEMS.map((item) => (
+                                <button
+                                    type="button"
+                                    key={item.id}
+                                    className={`interview-nav__item ${activeNav === item.id ? 'interview-nav__item--active' : ''}`}
+                                    onClick={() => {
+                                        setActiveNav(item.id)
+                                        setQuestionFilter('')
+                                    }}
+                                >
+                                    <span className='interview-nav__icon'>{item.icon}</span>
+                                    <span className='interview-nav__text'>{item.label}</span>
+                                    <span className='interview-nav__count'>{getNavCount(item.id)}</span>
+                                </button>
                             ))}
                         </div>
-                    </div>
 
-                </aside>
+                        <div className='interview-nav__actions'>
+                            {renderDownloadButton()}
+                            <button
+                                type="button"
+                                onClick={() => navigate('/')}
+                                className='button secondary-button'
+                            >
+                                Back to Plans
+                            </button>
+                        </div>
+                    </nav>
+
+                    {/* ── Center Content ── */}
+                    <main className='interview-content'>
+                        {(activeNav === 'technical' || activeNav === 'behavioral') && (
+                            <section>
+                                <div className='content-header'>
+                                    <div className='content-header__left'>
+                                        <h2>
+                                            {activeNav === 'technical' ? 'Technical Questions' : 'Behavioral Questions'}
+                                        </h2>
+                                        <span className='content-header__count'>
+                                            {currentQuestions.length} questions
+                                        </span>
+                                    </div>
+
+                                    {currentQuestions.length > 0 && (
+                                        <div className='content-header__tools'>
+                                            <div className='content-header__search'>
+                                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                                    <circle cx="11" cy="11" r="8" />
+                                                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                                                </svg>
+                                                <input
+                                                    type="search"
+                                                    value={questionFilter}
+                                                    onChange={(e) => setQuestionFilter(e.target.value)}
+                                                    placeholder="Filter questions..."
+                                                    aria-label="Filter questions"
+                                                />
+                                            </div>
+                                            <button
+                                                type="button"
+                                                className='content-header__toggle-all'
+                                                onClick={handleToggleAll}
+                                            >
+                                                {allExpanded ? 'Collapse all' : 'Expand all'}
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
+
+                                {filteredQuestions.length === 0 ? (
+                                    <div className='empty-state'>
+                                        {currentQuestions.length === 0
+                                            ? 'No questions were generated for this section.'
+                                            : `No questions matched "${questionFilter}".`}
+                                    </div>
+                                ) : (
+                                    <div className='q-list'>
+                                        {filteredQuestions.map(({ item, originalIndex }) => {
+                                            const cardKey = `${activeNav}-${originalIndex}`
+                                            return (
+                                                <QuestionCard
+                                                    key={cardKey}
+                                                    item={item}
+                                                    index={originalIndex}
+                                                    isOpen={Boolean(openKeys[cardKey])}
+                                                    onToggle={() => handleToggleCard(cardKey)}
+                                                />
+                                            )
+                                        })}
+                                    </div>
+                                )}
+                            </section>
+                        )}
+
+                        {activeNav === 'roadmap' && (
+                            <section>
+                                <div className='content-header'>
+                                    <div className='content-header__left'>
+                                        <h2>Preparation Road Map</h2>
+                                        <span className='content-header__count'>
+                                            {preparationPlan.length}-day plan
+                                        </span>
+                                    </div>
+                                    {totalRoadmapTasks > 0 && (
+                                        <div className='roadmap-summary'>
+                                            <span className='roadmap-summary__text'>
+                                                {completedRoadmapTasks} / {totalRoadmapTasks} tasks ({roadmapPct}%)
+                                            </span>
+                                            <div className='roadmap-summary__bar' aria-hidden="true">
+                                                <div
+                                                    className='roadmap-summary__fill'
+                                                    style={{ width: `${roadmapPct}%` }}
+                                                />
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+
+                                {preparationPlan.length === 0 ? (
+                                    <div className='empty-state'>
+                                        No preparation roadmap days were generated for this report.
+                                    </div>
+                                ) : (
+                                    <div className='roadmap-list'>
+                                        {preparationPlan.map((day) => (
+                                            <RoadMapDay
+                                                key={day.day}
+                                                day={day}
+                                                completedSet={completedSet}
+                                                onToggleTask={handleToggleTask}
+                                            />
+                                        ))}
+                                    </div>
+                                )}
+                            </section>
+                        )}
+                    </main>
+
+                    {/* ── Right Sidebar ── */}
+                    <aside className='interview-sidebar' aria-label="Match score and skill gaps">
+                        {/* Match Score Card */}
+                        <div className='sidebar-card'>
+                            <div className='match-score'>
+                                <p className='match-score__label'>Role Match Score</p>
+                                <div className='match-score__ring-wrap'>
+                                    <svg className='match-score__svg' viewBox="0 0 112 112" aria-hidden="true">
+                                        <circle
+                                            className='match-score__track'
+                                            cx="56"
+                                            cy="56"
+                                            r={radius}
+                                        />
+                                        <circle
+                                            className={`match-score__progress ${scoreClass}`}
+                                            cx="56"
+                                            cy="56"
+                                            r={radius}
+                                            strokeDasharray={circumference}
+                                            strokeDashoffset={strokeDashoffset}
+                                        />
+                                    </svg>
+                                    <div className='match-score__center'>
+                                        <span className='match-score__value'>{matchScore}</span>
+                                        <span className='match-score__pct'>%</span>
+                                    </div>
+                                </div>
+                                <span className={`match-score__badge ${scoreClass}`}>
+                                    {scoreSummary}
+                                </span>
+                            </div>
+                        </div>
+
+                        {/* Skill Gaps Card */}
+                        <div className='sidebar-card'>
+                            <div className='skill-gaps'>
+                                <div className='skill-gaps__header'>
+                                    <p className='skill-gaps__label'>Skill Gaps</p>
+                                    <span className='skill-gaps__count'>{skillGaps.length} identified</span>
+                                </div>
+
+                                {skillGaps.length === 0 ? (
+                                    <p style={{ fontSize: '0.825rem', color: 'var(--text-muted)' }}>
+                                        No critical skill gaps detected for this role.
+                                    </p>
+                                ) : (
+                                    <>
+                                        <div className='skill-gaps__list'>
+                                            {skillGaps.map((gap, i) => (
+                                                <span key={i} className={`skill-tag skill-tag--${gap.severity}`}>
+                                                    {gap.skill}
+                                                </span>
+                                            ))}
+                                        </div>
+
+                                        <div className='skill-gaps__legend' aria-label="Severity legend">
+                                            <span><i className='skill-gaps__dot skill-gaps__dot--high' /> High</span>
+                                            <span><i className='skill-gaps__dot skill-gaps__dot--medium' /> Medium</span>
+                                            <span><i className='skill-gaps__dot skill-gaps__dot--low' /> Low</span>
+                                        </div>
+                                    </>
+                                )}
+                            </div>
+                        </div>
+                    </aside>
+                </div>
             </div>
         </div>
     )

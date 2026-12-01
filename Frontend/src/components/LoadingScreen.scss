@@ -1,0 +1,54 @@
+@use "../style/tokens" as *;
+
+.loading-screen {
+    min-height: 100vh;
+    width: 100%;
+    background-color: $bg-page;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+
+    &__card {
+        width: 100%;
+        max-width: 400px;
+        background-color: $bg-card;
+        border: 1px solid $border-color;
+        border-radius: $radius-lg;
+        padding: 2.25rem 2rem;
+        box-shadow: $shadow-md;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 1rem;
+    }
+
+    &__spinner {
+        width: 44px;
+        height: 44px;
+        border-radius: $radius-full;
+        border: 3px solid $accent-soft;
+        border-top-color: $accent;
+        animation: preppilot-spin 0.8s linear infinite;
+    }
+
+    &__title {
+        font-size: 1.0625rem;
+        font-weight: 600;
+        color: $text-primary;
+        letter-spacing: -0.01em;
+    }
+
+    &__subtitle {
+        font-size: 0.875rem;
+        color: $text-muted;
+        line-height: 1.5;
+    }
+}
+
+@keyframes preppilot-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}

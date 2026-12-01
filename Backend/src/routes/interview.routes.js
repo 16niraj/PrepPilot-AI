@@ -9,10 +9,18 @@ const interviewRouter = express.Router()
 
 /**
  * @route POST /api/interview/
- * @description generate new interview report on the basis of user self description,resume pdf and job description.
+ * @description generate new interview report on the basis of user self description, resume and job description (text or file).
  * @access private
  */
-interviewRouter.post("/", authMiddleware.authUser, upload.single("resume"), interviewController.generateInterViewReportController)
+interviewRouter.post(
+    "/",
+    authMiddleware.authUser,
+    upload.fields([
+        { name: "resume", maxCount: 1 },
+        { name: "jobDescriptionFile", maxCount: 1 }
+    ]),
+    interviewController.generateInterViewReportController
+)
 
 /**
  * @route GET /api/interview/report/:interviewId
@@ -36,6 +44,20 @@ interviewRouter.get("/", authMiddleware.authUser, interviewController.getAllInte
  * @access private
  */
 interviewRouter.post("/resume/pdf/:interviewReportId", authMiddleware.authUser, interviewController.generateResumePdfController)
+
+/**
+ * @route PATCH /api/interview/:interviewId
+ * @description update interview report title or completed roadmap tasks.
+ * @access private
+ */
+interviewRouter.patch("/:interviewId", authMiddleware.authUser, interviewController.updateInterviewReportController)
+
+/**
+ * @route DELETE /api/interview/:interviewId
+ * @description delete interview report by interviewId.
+ * @access private
+ */
+interviewRouter.delete("/:interviewId", authMiddleware.authUser, interviewController.deleteInterviewReportController)
 
 
 

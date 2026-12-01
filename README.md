@@ -16,10 +16,11 @@ PrepPilot AI helps job seekers prepare for interviews by analyzing their resume,
 - Secure Password Hashing using bcrypt
 
 ### AI-Powered Interview Analysis
-- Resume Analysis
-- Job Description Analysis
-- Candidate Profile Analysis
+- Resume Upload & Parsing (PDF & DOCX)
+- Job Description Input (Paste Text or Upload PDF, DOCX, TXT)
+- Optional Candidate Self-Description
 - Match Score Generation (0–100)
+- Manage & Delete Saved Interview Plans
 
 ### Technical Interview Preparation
 - Predicted Technical Questions
@@ -79,8 +80,9 @@ PrepPilot AI helps job seekers prepare for interviews by analyzing their resume,
 - Zod Schema Validation
 
 ### Document Processing
-- PDF Parsing
-- Puppeteer PDF Generation
+- PDF Parsing (`pdf-parse`)
+- DOCX Parsing (`mammoth`)
+- Puppeteer PDF Generation (`@sparticuz/chromium`)
 
 ---
 
@@ -200,13 +202,17 @@ PrepPilot-AI
 ├── Frontend
 │   ├── public
 │   ├── src
+│   │   ├── components
 │   │   ├── features
 │   │   │   ├── auth
 │   │   │   └── interview
+│   │   ├── pages
+│   │   │   └── PrivacyPolicy.jsx
+│   │   ├── style
 │   │   ├── App.jsx
 │   │   ├── app.routes.jsx
-│   │   ├── main.jsx
-│   │   └── styles
+│   │   └── main.jsx
+│   ├── vercel.json
 │   └── package.json
 │
 ├── Backend
@@ -242,11 +248,19 @@ PrepPilot-AI
 ```env
 PORT=3000
 
-MONGODB_URI=your_mongodb_connection_string
+MONGO_URI=your_mongodb_connection_string
 
 JWT_SECRET=your_jwt_secret
 
 GOOGLE_GENAI_API_KEY=your_google_genai_api_key
+
+CLIENT_URL=https://your-frontend-domain.vercel.app
+```
+
+### Frontend
+
+```env
+VITE_API_URL=http://localhost:3000
 ```
 
 ---
@@ -289,7 +303,7 @@ npm run dev
 |----------|----------|
 | POST | /api/auth/register |
 | POST | /api/auth/login |
-| POST | /api/auth/logout |
+| GET | /api/auth/logout |
 | GET | /api/auth/get-me |
 
 ### Interview Reports
@@ -299,12 +313,15 @@ npm run dev
 | POST | /api/interview |
 | GET | /api/interview |
 | GET | /api/interview/report/:interviewId |
+| PATCH | /api/interview/:interviewId |
+| DELETE | /api/interview/:interviewId |
 
-### Resume Generation
+### Resume Generation & Health
 
 | Method | Endpoint |
 |----------|----------|
-| POST | /api/interview/resume/pdf/:id |
+| POST | /api/interview/resume/pdf/:interviewReportId |
+| GET | /health |
 
 ---
 
@@ -356,6 +373,6 @@ PrepPilot AI combines these workflows into a single platform by leveraging Gener
 
 ## Author
 
-Niraj Kumar, CSE, IIT Gnadhinagar
+Made with love by Niraj Kumar, CSE, IIT Gandhinagar
 
 Built using React, Express, MongoDB, and Gemini AI.

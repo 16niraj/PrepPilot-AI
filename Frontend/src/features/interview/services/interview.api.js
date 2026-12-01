@@ -1,17 +1,22 @@
 import axios from "axios";
 
 const api = axios.create({
-    baseURL: import.meta.env.VITE_API_URL,
+    baseURL: import.meta.env.VITE_API_URL || "",
     withCredentials: true,
 })
 
 /**
  * @description Service to generate interview report based on user self description, resume and job description.
  */
-export const generateInterviewReport = async ({ jobDescription, selfDescription, resumeFile }) => {
+export const generateInterviewReport = async ({ jobDescription, jobDescriptionFile, selfDescription, resumeFile }) => {
 
     const formData = new FormData()
-    formData.append("jobDescription", jobDescription)
+    if (jobDescription) {
+        formData.append("jobDescription", jobDescription)
+    }
+    if (jobDescriptionFile) {
+        formData.append("jobDescriptionFile", jobDescriptionFile)
+    }
     formData.append("selfDescription", selfDescription)
     formData.append("resume", resumeFile)
 
@@ -53,6 +58,24 @@ export const generateResumePdf = async ({ interviewReportId }) => {
     const response = await api.post(`/api/interview/resume/pdf/${interviewReportId}`, null, {
         responseType: "blob"
     })
+
+    return response.data
+}
+
+/**
+ * @description Service to update an interview report (title or completedTasks) by interviewId.
+ */
+export const updateInterviewReport = async (interviewId, payload) => {
+    const response = await api.patch(`/api/interview/${interviewId}`, payload)
+
+    return response.data
+}
+
+/**
+ * @description Service to delete an interview report by interviewId.
+ */
+export const deleteInterviewReport = async (interviewId) => {
+    const response = await api.delete(`/api/interview/${interviewId}`)
 
     return response.data
 }

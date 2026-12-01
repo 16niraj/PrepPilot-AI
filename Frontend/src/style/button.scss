@@ -1,20 +1,70 @@
-.button{
+@use "./tokens" as *;
 
-    border: none;
+.button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border: 1px solid transparent;
     outline: none;
-    padding-inline: 1.5rem;
-    padding-block: 0.75rem;
-    border-radius: 1rem;
+    padding: 0.65rem 1.25rem;
+    border-radius: $radius-sm;
+    font-family: $font-sans;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.25;
     cursor: pointer;
+    text-decoration: none;
+    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.12s ease;
 
-    transition: all 0.3s ease-in-out;
-
-    &.primary-button{
-        background-color: #e1034d;
-        color: white;
+    &:focus-visible {
+        box-shadow: $focus-ring;
     }
 
-    &:active{
-        transform: scale(0.9);
+    &:active:not(:disabled) {
+        transform: translateY(1px);
+    }
+
+    &:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+
+    &.primary-button {
+        background-color: $accent;
+        color: #FFFFFF;
+        box-shadow: $shadow-xs;
+
+        &:hover:not(:disabled) {
+            background-color: $accent-hover;
+            box-shadow: $shadow-sm;
+        }
+
+        &:active:not(:disabled) {
+            background-color: $accent-active;
+        }
+    }
+
+    &.secondary-button {
+        background-color: $bg-card;
+        color: $text-secondary;
+        border-color: $border-color;
+        box-shadow: $shadow-xs;
+
+        &:hover:not(:disabled) {
+            background-color: $bg-page;
+            border-color: $border-strong;
+            color: $text-primary;
+        }
+    }
+
+    &.ghost-button {
+        background-color: transparent;
+        color: $text-secondary;
+
+        &:hover:not(:disabled) {
+            background-color: $bg-subtle;
+            color: $text-primary;
+        }
     }
 }
