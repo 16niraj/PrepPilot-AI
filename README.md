@@ -329,11 +329,11 @@ npm run dev
 
 ### Dashboard
 
-![dashboard](assets/preppilot.jpeg)
+![dashboard](assets/preppilot.png)
 
 
 ### Interview Report Generation page
-![interview](assets/preppilot1.jpeg)
+![interview](assets/preppilot1.png)
 
 ---
 
